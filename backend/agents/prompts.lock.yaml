@@ -1,0 +1,17 @@
+# Written by python -m backend.agents.prompts. Do not edit.
+discovery:
+  1: 2991073deb7c
+discovery.validate:
+  1: 142db5f5121e
+evaluation:
+  1: 0f55699cd602
+supervisor.clarify:
+  1: a9d88bd34299
+supervisor.plan:
+  1: 3271719ff52a
+supervisor.retrain:
+  1: f0269fe4d490
+training.features:
+  1: d8439d442d40
+training.train:
+  1: 27ed91bf07e0

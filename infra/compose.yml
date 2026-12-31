@@ -1,0 +1,95 @@
+# Local infrastructure and the agent service. The API, worker and prediction API run on the host: they start containers.
+name: agentic-mlops
+services:
+  aws-emulator:
+    build: ./aws-emulator
+    image: aws-emulator:1.0.1509
+    userns_mode: "keep-id:uid=1000,gid=1000"
+    ports:
+      - "127.0.0.1:9297:9297"
+      - "127.0.0.1:5000:5000" # MLflow, which shares this container's network
+    volumes:
+      - ../.local-state/aws-emulator:/home/emulator/.aws/emulator
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --cacert /home/emulator/.aws/emulator/9297/ca.pem https://127.0.0.1:9297/__admin/health"]
+      interval: 2s
+      retries: 30
+
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      SOURCE_RO_PASSWORD: ${SOURCE_RO_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d source"]
+      interval: 2s
+      retries: 30
+
+  mlflow:
+    build: ./mlflow
+    image: agentic-mlops-mlflow:3.19.0
+    # The emulator must be addressed as 127.0.0.1, so MLflow shares its network.
+    network_mode: "service:aws-emulator"
+    userns_mode: "keep-id:uid=1000,gid=1000"
+    depends_on:
+      aws-emulator:
+        condition: service_healthy
+        restart: true
+      postgres:
+        condition: service_healthy
+    environment:
+      MLFLOW_BACKEND_STORE_URI: postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@postgres:5432/mlflow
+      MLFLOW_DISABLE_TELEMETRY: "true"
+      MLFLOW_S3_ENDPOINT_URL: https://127.0.0.1:9297
+      AWS_CA_BUNDLE: /emulator/9297/ca.pem
+      AWS_SHARED_CREDENTIALS_FILE: /emulator/9297/emulator_credentials
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ../.local-state/aws-emulator:/emulator:ro
+    command: mlflow server --host 0.0.0.0 --port 5000 --workers 1 --artifacts-destination s3://mlops-mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 3s
+      retries: 40
+
+  # Needs no control over containers: heavy work is done by the worker, see docs/02-LLD.md section 7.7.
+  agent-service:
+    build:
+      context: ..
+      dockerfile: infra/agent-service/Dockerfile
+    image: agentic-mlops-agent-service:local
+    userns_mode: "keep-id:uid=1000,gid=1000"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges"]
+    tmpfs: [/tmp]
+    depends_on:
+      aws-emulator:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SOURCE_RO_PASSWORD: not-needed-here # agents read the login of a data source from Secrets Manager
+      EMULATOR_STATE: /emulator/9297
+      FORWARD: 9297=aws-emulator:9297,5432=postgres:5432
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ../.local-state/aws-emulator:/emulator:ro
+      - ../configs:/app/configs:ro # changes count after a restart, without a new image
+      - ./agent-service/local.py:/local.py:ro
+    command: python /local.py
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/ping')"]
+      interval: 3s
+      retries: 40
+
+volumes:
+  postgres-data:

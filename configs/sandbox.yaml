@@ -1,0 +1,5 @@
+# Limits for one program in the sandbox. Agents cannot change them.
+seconds: 600
+memory_mb: 4000    # for each process. Virtual memory, so real use is lower
+cpus: 2
+output_mb: 200

@@ -1,0 +1,10 @@
+.local-state/
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+
+# Stray file with a name that Windows reserves
+/NUL

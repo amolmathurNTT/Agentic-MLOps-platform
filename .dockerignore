@@ -1,0 +1,22 @@
+# Only what the agent service needs. Never .env, .local-state or .venv.
+*
+!backend
+!configs
+!pyproject.toml
+!uv.lock
+**/__pycache__
+
+# What starts containers, deploys or belongs to other services stays out of the image.
+backend/api
+backend/prediction_api
+backend/worker
+backend/runtime/lab.py
+backend/runtime/graph.py
+backend/runtime/deployment.py
+backend/runtime/rollback.py
+backend/runtime/monitoring.py
+backend/sandbox/local_container.py
+backend/sandbox/programs
+backend/integrations/serving
+backend/aws/bootstrap.py
+backend/db/migrations

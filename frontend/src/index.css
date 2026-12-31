@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Black on white like a timetable. Red has one meaning: look here. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #0e0e0e);
+  --panel: light-dark(#f3f3f1, #1b1b1b);
+  --ink: light-dark(#111111, #f2f2f0);
+  --soft: light-dark(#5c5c5a, #a9a9a5);
+  --line: light-dark(#d4d4d0, #3a3a38);
+  --signal: light-dark(#e4002b, #ff4d62);
+  --on-signal: light-dark(#ffffff, #0e0e0e);
+}
+
+@theme inline {
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-signal: var(--signal);
+  --color-on-signal: var(--on-signal);
+}
+
+@layer base {
+  html { background: var(--page); color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; }
+  h1 { font-size: 2.25rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+  h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+  h3 { font-size: 1rem; font-weight: 700; }
+  :focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  th { text-align: left; font-weight: 600; }
+  a:not([class]) { text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 640px) { h1 { font-size: 1.75rem; } }
+}
+
+.react-flow { --xy-background-color: transparent; --xy-edge-stroke: var(--ink); --xy-edge-stroke-width: 3; }
+.react-flow__handle { opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .running-dot { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+}

@@ -1,0 +1,4 @@
+# The least that the data must offer before a model is planned. Starting values, to be tuned with real projects.
+min_rows: 500              # rows where the outcome is known
+min_rows_per_class: 50     # for each outcome, for example "churned" and "stayed"
+max_missing_target: 0.2    # share of rows where the outcome is empty

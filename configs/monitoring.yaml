@@ -1,0 +1,9 @@
+# When the platform proposes to train a deployed model again.
+# How often it checks, and which share of drifted columns is too much, is part of the plan the user approves.
+min_rows: 200            # fewer recent predictions than this: no check
+window_rows: 2000        # the latest predictions that are compared with the training data
+psi_limit: 0.2           # population stability index above which a column counts as drifted. 0.2 is a common rule of thumb
+max_metric_drop: 0.1     # accepted loss of quality, compared with the test before deployment
+min_known: 100           # predictions with a known outcome needed to measure quality
+quiet_days: 7            # after a proposal, wait this long before making another one for the same model version
+outcomes_from_source: true   # read real outcomes from the source table. Set to false if it holds "not yet" as "no"

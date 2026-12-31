@@ -1,0 +1,16 @@
+# Switch to real Claude by changing this one word to: bedrock
+provider: fake
+
+fake:
+  script: configs/fake_llm/churn.yaml
+
+bedrock:
+  aws_profile: default     # name of an AWS profile on this computer. Never put keys here
+  region: us-east-1
+  model_id: global.anthropic.claude-opus-5-6
+  effort: medium
+  max_tokens: 16000
+  # Required, in USD per million tokens. Budgets depend on these.
+  # Anthropic's list price for this model. Compare with https://aws.amazon.com/bedrock/pricing/ or the AWS bill
+  input_price: 4.0
+  output_price: 20.0

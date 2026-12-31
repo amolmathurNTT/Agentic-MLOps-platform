@@ -1,0 +1,152 @@
+# Scripted replies for the fake LLM, one list per task. Each call takes the next reply.
+#   text:        a plain answer
+#   data:        a typed answer (must match the schema the caller asks for)
+#   tool_calls:  tools the "model" wants to run
+#   delay:       seconds to wait first, to act like a slow model
+#   stop_reason: end_turn (default), refusal or max_tokens
+supervisor.clarify:
+  - tool_calls:
+      - {name: list_tables, args: {}}
+  - tool_calls:
+      - {name: get_schema, args: {table: customers}}
+  - tool_calls:
+      - name: ask_user
+        args:
+          questions:
+            - "I would predict the column churned in the table customers. Is that what you mean by churn?"
+            - "Which mistake costs you more: missing a customer who leaves, or contacting one who would have stayed?"
+  - text: "The goal is clear."
+
+supervisor.clarify.result:
+  - data:
+      goal:
+        objective: "Predict which customers will churn, so that they can be contacted in time."
+        table: customers
+        target_column: churned
+        entity_column: customer_id
+        time_column: null
+        problem_type: binary_classification
+        metric: average_precision
+        minimum_quality: null
+        error_costs: "Missing a customer who leaves costs more than contacting one who would have stayed."
+        assumptions: []
+
+discovery:
+  - tool_calls:
+      - {name: get_schema, args: {table: customers}}
+  - tool_calls:
+      - {name: profile, args: {table: customers}}
+  - text: "Found table customers. Column cancel_date is only known after a customer leaves, so exclude it from training."
+
+discovery.result:
+  - data:
+      status: warn
+      findings:
+        - {kind: leak_risk, column: cancel_date, detail: "Empty for exactly the customers who did not churn. Known only after a customer leaves."}
+        - {kind: missing_values, column: monthly_usage, detail: "278 of 5000 rows are empty."}
+        - {kind: class_imbalance, column: churned, detail: "25 percent of customers churned."}
+      recommendations: ["Exclude cancel_date from training.", "Fill in missing monthly_usage using the training data only."]
+      open_questions: []
+      excluded_columns: [cancel_date, customer_id]
+
+supervisor.plan:
+  - text: "The goal, the findings and the catalog are enough to write the plan."
+
+supervisor.plan.result:
+  - data:
+      stages:
+        - {key: snapshot, depends_on: [], settings: [], description: "Save a copy of the 5000 customers, so that every run uses the same data."}
+        - {key: validate, depends_on: [snapshot], settings: [], description: "Check the copy for empty and unusual values."}
+        - {key: split, depends_on: [validate], settings: [{name: test_share, value: "0.2"}], description: "Keep 1000 customers aside for the final test."}
+        - {key: features, depends_on: [split], settings: [], description: "Fill in the missing usage values and turn plan and signup date into numbers."}
+        - {key: train, depends_on: [features], settings: [{name: algorithms, value: "linear, gradient_boosting"}, {name: max_trials, value: "20"}], description: "Compare a simple and a stronger algorithm."}
+        - {key: evaluate, depends_on: [train], settings: [], description: "Measure how well leavers are found, on the customers kept aside."}
+        - {key: register, depends_on: [evaluate], settings: [], description: "Store the best model."}
+        - {key: deploy, depends_on: [register], settings: [], description: "Make the model available, after you approve that model."}
+        - {key: monitor_setup, depends_on: [deploy], settings: [{name: check_every_hours, value: "24"}], description: "Check once a day whether customers have changed."}
+      rationale: "One in four customers left, which is enough to learn from. The column cancel_date is left out because it is only known after a customer leaves. Missing usage values are filled in using the training customers only. A simple model is trained too, to show whether the stronger one is worth it."
+
+discovery.validate:
+  - tool_calls:
+      - {name: validate, args: {}}
+  - text: "The copy is complete. Some usage values are empty, which training can fill in."
+
+discovery.validate.result:
+  - data:
+      status: ok
+      findings:
+        - {kind: missing_values, column: monthly_usage, detail: "Some rows have no usage value, far fewer than the limit in the plan."}
+      recommendations: []
+      open_questions: []
+      excluded_columns: []
+
+training.features:
+  - tool_calls:
+      - name: run_code
+        args:
+          code: &features |
+            def add_features(df):
+                df = df.copy()
+                df["tickets_per_usage"] = df["support_tickets"] / (df["monthly_usage"] + 1)
+                return df
+  - text: "The new column works for every row."
+
+training.features.result:
+  - data:
+      status: ok
+      findings: []
+      recommendations: []
+      open_questions: []
+      code: *features
+
+training.train:
+  - tool_calls:
+      - {name: fit, args: {algorithm: linear, settings: [{C: 0.1}, {C: 1.0}]}}
+  - tool_calls:
+      - name: fit
+        args:
+          algorithm: gradient_boosting
+          settings:
+            - {learning_rate: 0.1, max_leaf_nodes: 15}
+            - {learning_rate: 0.05, max_leaf_nodes: 7, max_iter: 200}
+  - text: "The linear model does about as well as the stronger one, so the simpler one is the better choice."
+
+training.train.result:
+  - data:
+      status: ok
+      findings: []
+      recommendations: []
+      open_questions: []
+      best_trial: linear-2
+      reason: "The simplest model with a score close to the best one."
+
+evaluation:
+  - tool_calls:
+      - {name: query, args: {}}
+  - text: "The results on the test rows are in."
+
+evaluation.result:
+  - cases:
+      - if_shown: '"good_enough": true'
+        data:
+          status: ok
+          findings: []
+          recommendations: []
+          open_questions: []
+          recommend: true
+          summary: "The model finds customers who leave clearly better than guessing, on customers it has never seen. It is not certain for any single customer, so use it to decide whom to call first."
+      - data:
+          status: warn
+          findings: []
+          recommendations: ["Keep the current situation."]
+          open_questions: []
+          recommend: false
+          summary: "The new model is not clearly better than what you have now, so changing would bring no benefit."
+
+supervisor.retrain:
+  - text: "The report shows what changed."
+
+supervisor.retrain.result:
+  - data:
+      retrain: true
+      summary: "Recent customers differ from the ones the model learned from: they use the product less, and more of them have the basic plan. The predictions may therefore be less reliable. I advise training again, because the new customers are now in the source table together with their outcomes."

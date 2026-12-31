@@ -1,0 +1,9 @@
+# Limits for one run. Reaching one halts the run and asks the user whether to continue.
+cost_limit: 5.00   # USD. A placeholder until the real cost of a run is known
+step_limit: 200    # tool calls
+
+# Limits for one agent task. A task that reaches one has failed, and is tried again.
+task_llm_calls: 40
+task_minutes: 60
+task_corrections: 2        # how often an agent may correct a result that was not accepted, before the task has failed
+tool_result_chars: 40000   # longer tool results are cut, and the agent is told

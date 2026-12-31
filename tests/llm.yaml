@@ -1,0 +1,5 @@
+# For all tests: never the paid model, whatever configs/llm.yaml says
+provider: fake
+
+fake:
+  script: configs/fake_llm/churn.yaml

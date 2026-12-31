@@ -1,0 +1,26 @@
+# What each agent may use. A tool that is not listed here cannot run at all.
+# Tiers (the rules behind them are fixed in backend/guardrails/policy.py):
+#   T0 always allowed                     T1 real rows: approval once per connector
+#   T2 allowed once the plan is approved  T3 costs money: approval for each action
+#   T4 changes production: approval for each action, never available to agents
+# A connector may declare a stricter tier for a tool. The stricter one counts.
+tools:
+  list_tables: T0
+  get_schema: T0
+  profile: T0
+  ask_user: T0
+  validate: T0
+  query: T0
+  sample: T1
+  run_code: T2
+  fit: T2
+  deploy: T4
+  promote: T4
+  rollback: T4
+  start_retrain: T4
+
+agents:
+  supervisor: [list_tables, get_schema, ask_user]
+  discovery: [list_tables, get_schema, profile, sample, validate]
+  training: [run_code, fit, query]
+  evaluation: [query]
