@@ -95,5 +95,3 @@ uv sync --extra bedrock
 1. Run the agents with real Claude on Amazon Bedrock and measure how well they work.
 2. Move from the emulator to real AWS services.
 3. Run the agents on Amazon Bedrock AgentCore Runtime, then add Gateway, Memory and Identity.
-
-Inspired by [this video](https://www.youtube.com/watch?v=01zrKLXiaFc) by Ayush Singh.
